@@ -1,0 +1,2 @@
+# Standard library only (urllib, json, argparse, datetime). No pip install required.
+# If you pin a dependency later, list it here, one per line.
