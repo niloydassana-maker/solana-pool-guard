@@ -25,7 +25,7 @@ DEFAULT_STALE_TRADE_HOURS = 24
 class RuleResult:
     rule_id: str
     name: str
-    action: str  # "drop" | "flag" | "pass"
+    action: str  # "drop" | "flag" | "pass" | "unknown"
     detail: str
     endpoint: str
     checked_at: str
@@ -75,34 +75,62 @@ def thin_liquidity(
 def mint_authority_live(
     coin_id: str,
     rpc_result: dict | None = None,
+    mint_address: str = "",
+    endpoint: str | None = None,
 ) -> RuleResult:
-    """Flags coins whose mint authority is still live.
+    """Verifies the SPL mint authority for a coin (tri-state, never a silent pass).
 
-    CoinGecko does not expose on-chain mint authority. A real deployment verifies
-    the mint account via Solana RPC (getAccountInfo on the mint address). Until an
-    RPC endpoint is configured (SOLANA_RPC_URL), the rule flags for manual review
-    instead of silently passing.
+    CoinGecko exposes the Solana mint under `platforms["solana"]` in /coins/{id};
+    the authority itself lives on-chain and is read with Solana RPC
+    getAccountInfo (encoding jsonParsed).
+
+    Actions:
+      - "pass"    `mintAuthority` is explicitly null (revoked)
+      - "flag"    `mintAuthority` is a non-empty pubkey (still live)
+      - "unknown" anything else: no RPC result, RPC failure, missing
+                  `mintAuthority` field, missing Solana mint address or a
+                  CoinGecko error -> manual check required
     """
     checked_at = now_iso()
     cg_endpoint = f"/coins/{coin_id} (token info)"
-    if rpc_result is not None:
-        live = bool(rpc_result.get("mint_authority"))
-        if live:
+    if endpoint is None:
+        endpoint = cg_endpoint + " + solana-rpc getAccountInfo (jsonParsed)"
+    mint_note = f"; mint={mint_address}" if mint_address else ""
+    reason = ""
+    if isinstance(rpc_result, dict):
+        has_field = "mint_authority" in rpc_result
+        rpc_ok = rpc_result.get("ok") is True
+        authority = rpc_result.get("mint_authority")
+        if has_field and rpc_ok and authority is None:
+            return RuleResult(
+                R_MINT_AUTHORITY_LIVE, "mint_authority_live", "pass",
+                f"mint authority explicitly revoked (null) for {coin_id}{mint_note}",
+                endpoint, checked_at,
+            )
+        if rpc_ok and isinstance(authority, str) and authority.strip():
             return RuleResult(
                 R_MINT_AUTHORITY_LIVE, "mint_authority_live", "flag",
-                f"mint authority still live on {coin_id} (Solana RPC)",
-                cg_endpoint + " + solana-rpc getAccountInfo", checked_at,
+                f"mint authority active/live: {authority.strip()} "
+                f"for {coin_id}{mint_note}",
+                endpoint, checked_at,
             )
-        return RuleResult(
-            R_MINT_AUTHORITY_LIVE, "mint_authority_live", "pass",
-            f"mint authority revoked on {coin_id} (Solana RPC)",
-            cg_endpoint + " + solana-rpc getAccountInfo", checked_at,
-        )
+        reason = str(rpc_result.get("error") or "").strip()
+        if not reason:
+            if not has_field:
+                reason = "rpc result missing mint_authority field"
+            else:
+                reason = "unexpected rpc result shape"
+    elif rpc_result is None:
+        reason = "no Solana RPC result (set SOLANA_RPC_URL or pass --rpc-url)"
+    else:
+        reason = "malformed Solana RPC result (expected a dict)"
+    if not mint_address and "no Solana mint address" not in reason:
+        reason = f"{reason}; no Solana mint address (platforms.solana missing)"
     return RuleResult(
-        R_MINT_AUTHORITY_LIVE, "mint_authority_live", "flag",
-        f"mint authority not exposed by Coingecko for {coin_id}; "
-        "requires on-chain Solana RPC verification (set SOLANA_RPC_URL)",
-        cg_endpoint + " + solana-rpc getAccountInfo", checked_at,
+        R_MINT_AUTHORITY_LIVE, "mint_authority_live", "unknown",
+        f"cannot verify mint authority; requires manual check for {coin_id}: "
+        f"{reason}{mint_note}",
+        endpoint, checked_at,
     )
 
 

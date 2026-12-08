@@ -29,7 +29,7 @@ class CoinGeckoClient:
         api_key: str | None = None,
         base_url: str | None = None,
         timeout: int = 20,
-        retries: int = 2,
+        retries: int = 3,
         backoff: float = 2.0,
     ) -> None:
         self.api_key = api_key
@@ -72,7 +72,9 @@ class CoinGeckoClient:
             except urllib.error.HTTPError as exc:
                 last_error = exc
                 if exc.code == 429 and attempt < self.retries:
-                    time.sleep(self.backoff ** (attempt + 1))
+                    # Public demo keys are throttled per minute; wait out the
+                    # window instead of burning the retry budget in seconds.
+                    time.sleep(max(15.0, self.backoff ** (attempt + 1)))
                     continue
                 raise CoinGeckoError(
                     f"HTTP {exc.code} for {path}: {exc.read().decode(errors='replace')[:300]}"
@@ -87,19 +89,28 @@ class CoinGeckoClient:
         raise CoinGeckoError(str(last_error))
 
     def screen_markets(
-        self, vs_currency: str = "usd", per_page: int = 50, page: int = 1
+        self,
+        vs_currency: str = "usd",
+        per_page: int = 50,
+        page: int = 1,
+        category: str | None = "solana-ecosystem",
     ) -> list[dict[str, Any]]:
-        """Megafilter-style screen: newest coins first (gecko_desc) with market data."""
-        return self.get(
-            "/coins/markets",
-            {
-                "vs_currency": vs_currency,
-                "order": "gecko_desc",
-                "per_page": per_page,
-                "page": page,
-                "sparkline": "false",
-            },
-        )
+        """Megafilter-style screen: newest coins first (gecko_desc) with market data.
+
+        `category="solana-ecosystem"` restricts the screen to Solana assets so the
+        Solana mint lookup (`platforms["solana"]` in /coins/{id}) actually applies.
+        Pass `category=None` for an unfiltered global screen.
+        """
+        params: dict[str, Any] = {
+            "vs_currency": vs_currency,
+            "order": "gecko_desc",
+            "per_page": per_page,
+            "page": page,
+            "sparkline": "false",
+        }
+        if category:
+            params["category"] = category
+        return self.get("/coins/markets", params)
 
     def token_info(self, coin_id: str) -> dict[str, Any]:
         return self.get(f"/coins/{coin_id}", {"localization": "false"})

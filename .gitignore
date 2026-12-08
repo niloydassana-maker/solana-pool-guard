@@ -1,0 +1,17 @@
+# Local configuration (never commit keys)
+.env
+.env.*
+!.env.example
+
+# Python bytecode / caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+
+# Logs / OS noise
+*.log
+.DS_Store
+Thumbs.db
