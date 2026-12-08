@@ -14,7 +14,7 @@ Telegram or Discord (dry-run prints to stdout when no credentials are set).
 
 Usage:
     python3 pool_guard.py --once --dry-run
-    COINGECKO_API_KEY=... python3 pool_guard.py --once --limit 20
+    python3 pool_guard.py --once --limit 20   # uses COINGECKO_API_KEY when set
     python3 pool_guard.py --once --notify   # sends via Discord/Telegram if configured
     python3 pool_guard.py --coin-id jupiter-exchange-solana
     python3 pool_guard.py --mint JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN
