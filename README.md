@@ -123,7 +123,14 @@ under the per-minute rate limit without any 429s.
 
 [`demo/solana_pool_guard_demo.mp4`](demo/solana_pool_guard_demo.mp4) - 38 s,
 1280x720, rendered terminal-only from the captured output of the runs below
-(no browser tabs, no desktop, no personal data):
+(no browser tabs, no desktop, no personal data).
+
+Direct playable links:
+
+- Release asset (v1.0): https://github.com/niloydassana-maker/solana-pool-guard/releases/download/v1.0/solana_pool_guard_demo.mp4
+- Raw file: https://raw.githubusercontent.com/niloydassana-maker/solana-pool-guard/master/demo/solana_pool_guard_demo.mp4
+
+Timeline:
 
 - 0:00 what the agent does
 - 0:07 `--once --limit 5` - real Solana-ecosystem candidates, R-002 FLAGs
